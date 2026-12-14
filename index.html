@@ -768,8 +768,16 @@ h1{font-family:var(--font-title);font-weight:400;font-size:clamp(2.8rem,10.4vw,6
    sweep took to arrive: not a changed colour, an invisible one. While a sweep
    is running the label holds the colours it had, and drops them when the line
    passes it. Same specificity as the rule above, so it has to come after. */
-.daylabel.holding .wd{color:var(--hold-wd)}
-.daylabel.holding .nis{color:var(--hold-nis)}
+/* .stage is in front of both of these only to outweigh the night rule above:
+   ".stage.night .daylabel .nis" counts four classes and ".daylabel.holding
+   .nis" counted three, so the date was never actually held — it turned pale
+   the instant the mode did, while the ground under it was still daylight for
+   another second. The weekday escaped it only because it has no colour of
+   its own and inherits one, and an inherited value loses to any rule at all.
+   Measured in light mode crossing to night: the date at 2.28 to 1 while the
+   weekday beside it sat at 14.71. */
+.stage .daylabel.holding .wd{color:var(--hold-wd)}
+.stage .daylabel.holding .nis{color:var(--hold-nis)}
 
 /* the event card */
 /* no transition on `left`: the card is repositioned every scroll frame, and an
