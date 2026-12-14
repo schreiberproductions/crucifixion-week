@@ -3858,12 +3858,10 @@ if(startbtn) startbtn.addEventListener("click",()=>{
 const mapblobs=document.getElementById("mapblobs");
 const titlelayer=document.getElementById("titlelayer");
 const nextbtn=document.getElementById("nextstop");
-// While the whole sheet is being held it offers the first stop; once the walk
-// has begun it offers the next one.
+// The next stop while the walk is on; the summary at the end of it.
 if(nextbtn) nextbtn.addEventListener("click",()=>{
-  const to=nextbtn.dataset.to;
-  if(to==="about"){ const a=document.getElementById("about"); if(a) tweenTo(a.offsetTop-20); }
-  else goTo(to==="0" ? 0 : Math.min(E.length-1,cur+1), to!=="0");
+  if(nextbtn.dataset.to==="about"){ const a=document.getElementById("about"); if(a) tweenTo(a.offsetTop-20); }
+  else goTo(Math.min(E.length-1,cur+1), true);
 });
 let sketchLoc=null;
 function setSketch(e){
@@ -4113,24 +4111,22 @@ function paint(){
                show(prevbtn, introFade>.5 && i>0, introFade); }
   // offered only while the walk is on screen, and never at the last stop
   if(nextbtn){
-    /* First stop is the way in from the title page on a wide screen. On a
-       phone the way in is the Start button, and this one only appeared for
-       the half-second of the scroll it starts — so tapping Start gave you a
-       button that arrived, renamed itself and moved, before the first stop
-       had even settled. It is left out there. */
-    const held = !NARROW && mapIntro<.12 && titleT>.5;
+    /* There was a First stop button here on wide screens, offering the way in
+       from the title page. Start the walk is that way in, and this one only
+       existed for the half-second of the scroll Start begins: it appeared
+       mid-movement, renamed itself to Next stop and shifted along, before the
+       first stop had settled. One way in is enough, so it is gone. */
     const last = introFade>.5 && i>=E.length-1;
     const walking = introFade>.5 && i<E.length-1;
-    nextbtn.dataset.to = held ? "0" : (last ? "about" : "");
+    nextbtn.dataset.to = last ? "about" : "";
     /* Short on a phone. The three tools stand in the gap these two leave, and
        the full wording did not leave one: Previous stop and Next stop came to
        within a pixel of the tools either side, and About this timeline ran
        thirty pixels UNDER them at both ends. The arrows carry the direction,
        so the word alone is enough there. */
-    setLbl(nextbtn, held ? (NARROW?"First":"First stop")
-                   : last ? (NARROW?"About":"About this timeline")
-                   :        (NARROW?"Next":"Next stop"));
-    show(nextbtn, held||walking||last, held?1:introFade);
+    setLbl(nextbtn, last ? (NARROW?"About":"About this timeline")
+                   :       (NARROW?"Next":"Next stop"));
+    show(nextbtn, walking||last, introFade);
   }
   placeTools();
 }
