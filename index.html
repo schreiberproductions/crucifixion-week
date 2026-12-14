@@ -3172,12 +3172,28 @@ function setMode(mode){
    The three hours of darkness keep the veil: the map goes out there by
    design, so there is nothing to carry across. */
 let sweepRaf=0, sweepG="", sweepK="", holdTimer=0;
+/* Hand the sunset layer back to CSS with its transition off, so letting go
+   of it never starts a fade of its own. A sweep that is interrupted never
+   reaches its own clear(), so this is called at the top of every crossing as
+   well as at the end of one: otherwise a fast scroll past Nisan 17 could
+   leave the sunset pinned on at full strength with a stale mask across it. */
+function freeDusk(){
+  const dl=document.querySelector(".dusklight");
+  if(!dl||!dl.style.opacity) return;
+  dl.style.transition="none";
+  dl.style.removeProperty("opacity");
+  dl.style.removeProperty("mask-image");
+  dl.style.removeProperty("-webkit-mask-image");
+  void dl.offsetHeight;
+  dl.style.removeProperty("transition");
+}
 function sweepTo(mode,apply){
   const from=stage.dataset.mode||"day";
   if(from==="eclipse"||mode==="eclipse"||!W) return dissolveTo(mode,apply);
   const ink=document.getElementById("mapimg");
   const run=++dissolveRun;
   cancelAnimationFrame(sweepRaf);
+  freeDusk();
   // where the screen stands now — or, if a sweep is still running, where the
   // one it interrupts was heading
   const g0=sweepG||getComputedStyle(stage).backgroundColor;
@@ -3201,8 +3217,22 @@ function sweepTo(mode,apply){
     // if a sweep is ever cut off and never clears, the hold still lets go
     holdTimer=setTimeout(unhold,1700);
   }
+  /* The sunset is not part of the ground: it is its own layer over the top,
+     and it cross-fades on opacity across the WHOLE screen. So while the
+     ground was being carried east to west, the sunset arrived everywhere at
+     once — the far west, where the day name stands, went from night to full
+     sunset in the same second the name was being held at night's pale ink.
+     Measured going back from Nisan 18 to Nisan 17, that put the weekday at
+     1.57 to 1 against what was behind it for most of a second, and then it
+     snapped to dark: white, and then black, which is what it looked like.
+     Carried on the same boundary as the ground, the sunset reaches the name
+     when the ground does, and the hold is right again. */
+  const dusk0=stage.classList.contains("dusk");
   apply();                       // everything turns over at once underneath
   void stage.offsetHeight;
+  const dusk1=stage.classList.contains("dusk");
+  const dl=(dusk0!==dusk1)?document.querySelector(".dusklight"):null;
+  if(dl){ dl.style.transition="none"; dl.style.opacity="1"; }
   const g1=getComputedStyle(stage).backgroundColor;
   const k1=ink?getComputedStyle(ink).backgroundColor:"";
   sweepG=g1; sweepK=k1;
@@ -3210,6 +3240,7 @@ function sweepTo(mode,apply){
   const clear=()=>{
     stage.style.backgroundImage=""; stage.style.backgroundColor="";
     if(ink) ink.style.background="";
+    freeDusk();
     sweepG=""; sweepK="";
     unhold();
   };
@@ -3218,6 +3249,15 @@ function sweepTo(mode,apply){
     stage.style.backgroundColor=g1;
     stage.style.backgroundImage=
       `linear-gradient(90deg, ${g0} 0 ${Math.round(Xs-EDGE)}px, ${g1} ${Math.round(Xs+EDGE)}px 100%)`;
+    if(dl){
+      // the same two edges as the ground: when the sunset is coming ON it
+      // belongs to the new side and is shown east of the line; going OFF it
+      // belongs to the old side and is shown west of it
+      const m = dusk1
+        ? `linear-gradient(90deg, transparent 0 ${Math.round(Xs-EDGE)}px, #000 ${Math.round(Xs+EDGE)}px 100%)`
+        : `linear-gradient(90deg, #000 0 ${Math.round(Xs-EDGE)}px, transparent ${Math.round(Xs+EDGE)}px 100%)`;
+      dl.style.maskImage=m; dl.style.webkitMaskImage=m;
+    }
     if(ink&&k0&&k1){
       // the boundary is held in SCREEN space; the sheet is translated and
       // scaled under it, so it is carried back into the sheet's own measure
@@ -3241,6 +3281,7 @@ function sweepTo(mode,apply){
   sweepRaf=requestAnimationFrame(step);
 }
 function dissolveTo(mode,apply){
+  freeDusk();
   const veil=document.getElementById("modeveil");
   if(!veil){ apply(); return; }
   const cs=getComputedStyle(document.documentElement);
