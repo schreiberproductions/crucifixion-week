@@ -535,6 +535,36 @@ h1{font-family:var(--font-title);font-weight:400;font-size:clamp(2.8rem,10.4vw,6
 .stage .walker{pointer-events:none}
 #jglow stop{stop-color:var(--glow,#c98a24)}
 .walker .core{fill:var(--glow-core);opacity:.5}
+/* The light breathes at the first stop only, until the walk moves off it, so
+   that the thing the whole page is built around is noticed before anything
+   else. Both circles are centred on 0,0 inside the group that carries the
+   position, so a plain scale grows them about themselves and needs no
+   transform-origin — and the group's own translate is left alone, which is
+   what keeps the pulse from fighting the walking. */
+@keyframes jpulse{0%,100%{transform:scale(1);opacity:1}
+                   50%{transform:scale(1.28);opacity:.58}}
+@keyframes jcore {0%,100%{transform:scale(1);opacity:.5}
+                   50%{transform:scale(1.4);opacity:.95}}
+.walker.hint .halo{animation:jpulse 2.4s ease-in-out infinite}
+.walker.hint .core{animation:jcore  2.4s ease-in-out infinite}
+/* A note at the first stop saying what the light is. Drawn in screen space,
+   not on the sheet: on the sheet it would be scaled by whatever zoom the stop
+   is held at, and those run from about 0.9 to 3.2, so the same words would be
+   four times the size at one stop as at another. It is placed from the
+   light's own screen position every frame instead, which also carries it
+   through the opening zoom. The arrow takes the dot's own colour. */
+.jhint{position:absolute;z-index:5;pointer-events:none;opacity:0;
+  display:flex;flex-direction:column;align-items:center;
+  transform:translateX(-50%);will-change:opacity,left,top}
+.jhint b{font-family:var(--font-display);font-style:italic;font-weight:300;
+  font-size:.95rem;line-height:1;white-space:nowrap}
+.jhint svg{width:30px;height:40px;fill:none;stroke:var(--glow-core);
+  stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;margin-top:5px}
+.jhint.below{flex-direction:column-reverse}
+.jhint.below svg{transform:scaleY(-1);margin:0 0 5px}
+@media(prefers-reduced-motion:reduce){
+  .walker.hint .halo,.walker.hint .core{animation:none}
+}
 /* In the three hours of darkness the ground goes out from under the walk —
    the sheet, the prints and the marks all go with it. The light does not: it
    is the one thing still burning on a black page, which is where He is. */
@@ -1434,6 +1464,8 @@ button.jump{font-family:var(--font-ui);cursor:pointer}
     </div>
     <div class="dayrail" id="dayrail"></div>
     <div class="daylabel" id="daylabel" aria-hidden="true"></div>
+    <div class="jhint" id="jhint" aria-hidden="true"><b>Jesus' location</b>
+      <svg viewBox="0 0 30 40"><path d="M21 3C13 13 11.5 25 14.6 34.5"/><path d="M9 27.5 14.8 35.8 20 28.4"/></svg></div>
     <div class="cardwin" id="cardwin"><div class="card" id="card" aria-hidden="true"></div></div>
     <label class="zoomer" aria-label="How close the map sits">
       <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.4" stroke="currentColor" stroke-width="1.5"/><path d="M10.3 10.3L14 14M5 7h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
@@ -1798,6 +1830,7 @@ const stage=document.getElementById("stage");
 const card=document.getElementById("card");
 const dayrail=document.getElementById("dayrail");
 const daylabel=document.getElementById("daylabel");
+const jhint=document.getElementById("jhint");
 /* a token colour (hex or rgb) at a given alpha */
 function hexA(c,a){
   c=(c||"").trim();
@@ -2364,7 +2397,9 @@ let userZoom=1;
 // how far the reader has dragged the sheet from where the walk put it
 let panX=0, panY=0, dragMoved=0;
 const overviewZ=()=>Math.min(1.12, (H*1.0)/(W*MAP_AR));
-let mapIntro=0, mapFade=0, steps=null, walker=null, walkerAt=null;
+let mapIntro=0, mapFade=0, steps=null, walker=null, walkerAt=null, walkerCore=null;
+// the note at the first stop is shown once: see markActive
+let hintDone=false;
 /* On a phone the opening is ONE move, and this is the curve it runs on: from
    the moment Start is tapped to the moment Bethany is held. See paintMap. */
 let mapJourney=0;
@@ -2641,6 +2676,7 @@ function build(){
   const core=document.createElementNS(NS,"circle");
   core.setAttribute("class","core"); core.setAttribute("r","4.2");
   walkerAt.append(halo,core);
+  walkerCore=core;              // the note at the first stop is placed from it
   dots=document.createElementNS(NS,"g");
   gWrap.appendChild(dots);
   // Added AFTER the stops, so the light lies over the undated star rather than
@@ -3682,6 +3718,34 @@ function markActive(i,pos){
     // return behind it.
     const wop=(reached?Math.max(0,Math.min(1,(mapIntro-0.80)/0.16)):0).toFixed(3);
     if(walker.__op!==wop){ walker.__op=wop; walker.setAttribute("opacity",wop); }
+
+    /* The light breathes, and says what it is, while the walk is still at the
+       first stop. Both fade as you move off and neither comes back: it is
+       there to be read once, and meeting it again every time you scroll back
+       to the beginning would be noise rather than help. The note is placed
+       from the light's OWN screen rectangle rather than from the position
+       worked out above, so it stays on it through the opening zoom and at
+       whatever zoom the stop is held at. */
+    if(jhint){
+      if(q>0.45) hintDone=true;
+      const hop=hintDone ? 0 : +wop*Math.max(0,Math.min(1,(0.3-q)/0.3));
+      const on=hop>0.002;
+      if(walker.__hint!==on){ walker.__hint=on; walker.classList.toggle("hint",on); }
+      if(on && walkerCore){
+        const cr=walkerCore.getBoundingClientRect(), st=stage.getBoundingClientRect();
+        const lx=cr.left+cr.width/2-st.left, ly=cr.top+cr.height/2-st.top;
+        const hb=jhint.getBoundingClientRect();
+        const hw=hb.width||130, hh=hb.height||62, GAP=10;
+        // above the light where there is room for it, below where there is not
+        const below=(ly-GAP-hh)<8;
+        jhint.classList.toggle("below",below);
+        const left=Math.max(10+hw/2,Math.min(st.width-10-hw/2,lx));
+        jhint.style.left=left.toFixed(1)+"px";
+        jhint.style.top=(below?ly+GAP:ly-GAP-hh).toFixed(1)+"px";
+      }
+      const hs=hop.toFixed(3);
+      if(jhint.__op!==hs){ jhint.__op=hs; jhint.style.opacity=hs; }
+    }
   }
 }
 
