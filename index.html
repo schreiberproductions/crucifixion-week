@@ -554,14 +554,27 @@ h1{font-family:var(--font-title);font-weight:400;font-size:clamp(2.8rem,10.4vw,6
    light's own screen position every frame instead, which also carries it
    through the opening zoom. The arrow takes the dot's own colour. */
 .jhint{position:absolute;z-index:5;pointer-events:none;opacity:0;
-  display:flex;flex-direction:column;align-items:center;
-  transform:translateX(-50%);will-change:opacity,left,top}
-.jhint b{font-family:var(--font-display);font-style:italic;font-weight:300;
-  font-size:.95rem;line-height:1;white-space:nowrap}
-.jhint svg{width:30px;height:40px;fill:none;stroke:var(--glow-core);
-  stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;margin-top:5px}
-.jhint.below{flex-direction:column-reverse}
-.jhint.below svg{transform:scaleY(-1);margin:0 0 5px}
+  display:flex;align-items:flex-start;gap:5px;
+  transform:translate(-100%,-100%);will-change:opacity,left,top}
+/* the card's own face and weight, a shade smaller than its body text */
+.jhint b{font-family:var(--font-body);font-weight:300;
+  font-size:.88rem;line-height:1;letter-spacing:.002em;
+  white-space:nowrap;margin-top:2px}
+/* drawn at 46 by 44 and set down a little smaller, so the words and the
+   reach together still clear the ribbon on a narrow phone */
+.jhint svg{width:40px;height:38px;flex:none;fill:none;stroke:var(--glow-core);
+  stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+/* The words stand off to one side and the arrow reaches across to the light,
+   so the line of type does not lie over her drawing. The box is anchored by
+   the corner the arrow's tip is in, which is why these flips are a matter of
+   which corner: mirrored where there is no room to the left of the light,
+   turned over where there is none above it. */
+.jhint.rt{flex-direction:row-reverse;transform:translate(0,-100%)}
+.jhint.rt svg{transform:scaleX(-1)}
+.jhint.below{align-items:flex-end;transform:translate(-100%,0)}
+.jhint.below svg{transform:scaleY(-1)}
+.jhint.below.rt{transform:translate(0,0)}
+.jhint.below.rt svg{transform:scale(-1,-1)}
 @media(prefers-reduced-motion:reduce){
   .walker.hint .halo,.walker.hint .core{animation:none}
 }
@@ -1465,7 +1478,7 @@ button.jump{font-family:var(--font-ui);cursor:pointer}
     <div class="dayrail" id="dayrail"></div>
     <div class="daylabel" id="daylabel" aria-hidden="true"></div>
     <div class="jhint" id="jhint" aria-hidden="true"><b>Jesus' location</b>
-      <svg viewBox="0 0 30 40"><path d="M21 3C13 13 11.5 25 14.6 34.5"/><path d="M9 27.5 14.8 35.8 20 28.4"/></svg></div>
+      <svg viewBox="0 0 46 44"><path d="M3 5C17 6 28 20 39 34"/><path d="M30.6 30.7 39 34 37.7 25.1"/></svg></div>
     <div class="cardwin" id="cardwin"><div class="card" id="card" aria-hidden="true"></div></div>
     <label class="zoomer" aria-label="How close the map sits">
       <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.4" stroke="currentColor" stroke-width="1.5"/><path d="M10.3 10.3L14 14M5 7h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
@@ -3735,13 +3748,26 @@ function markActive(i,pos){
         const cr=walkerCore.getBoundingClientRect(), st=stage.getBoundingClientRect();
         const lx=cr.left+cr.width/2-st.left, ly=cr.top+cr.height/2-st.top;
         const hb=jhint.getBoundingClientRect();
-        const hw=hb.width||130, hh=hb.height||62, GAP=10;
-        // above the light where there is room for it, below where there is not
-        const below=(ly-GAP-hh)<8;
+        const hw=hb.width||150, hh=hb.height||46;
+        /* The box is anchored by the corner its arrow points out of, which is
+           the light itself: the tip sits 7 across and 10 up inside that
+           corner, so this puts it a dozen pixels off the light along the line
+           of the arrow. The words then lie to the LEFT, off the drawing. They
+           go to the right only where the left would run off the sheet, and
+           below only where there is no room above. */
+        /* The ribbon of weekdays runs down the left, so the words have to
+           clear that rather than the sheet's own edge. The rail's own box is
+           no use for it — half as wide again as the ribbon, to hold day names
+           that only appear on hover — so this measures a segment of the
+           ribbon itself. Where even that leaves no room, the words go to the
+           other side of the light instead. */
+        const seg=dayrail&&dayrail.querySelector(".rseg");
+        const rr=seg?seg.getBoundingClientRect().right-st.left:0;
+        const rt=(lx-hw)<(rr+10), below=(ly-hh)<8;
+        jhint.classList.toggle("rt",rt);
         jhint.classList.toggle("below",below);
-        const left=Math.max(10+hw/2,Math.min(st.width-10-hw/2,lx));
-        jhint.style.left=left.toFixed(1)+"px";
-        jhint.style.top=(below?ly+GAP:ly-GAP-hh).toFixed(1)+"px";
+        jhint.style.left=lx.toFixed(1)+"px";
+        jhint.style.top=ly.toFixed(1)+"px";
       }
       const hs=hop.toFixed(3);
       if(jhint.__op!==hs){ jhint.__op=hs; jhint.style.opacity=hs; }
